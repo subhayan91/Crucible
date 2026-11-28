@@ -1,0 +1,23 @@
+# Local stack in DEMO mode (simulated runs, no GPU needed):  docker compose -f docker-compose.dev.yml up --build
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_USER: openlab, POSTGRES_PASSWORD: openlab, POSTGRES_DB: openlab }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U openlab"], interval: 3s, retries: 20 }
+  api:
+    build: { context: ., dockerfile: services/api/Dockerfile }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      OPENLAB_DATABASE_URL: postgresql+psycopg://openlab:openlab@postgres:5432/openlab
+      OPENLAB_SECRET_KEY: ${OPENLAB_SECRET_KEY:?set OPENLAB_SECRET_KEY to a long random string}
+      OPENLAB_RUNNER_MODE: mock
+      OPENLAB_CORS_ORIGINS: http://localhost:3000
+    volumes: [data:/data]
+    ports: ["8000:8000"]
+  web:
+    build:
+      context: apps/web
+      args: { NEXT_PUBLIC_API_URL: http://localhost:8000 }
+    ports: ["3000:3000"]
+volumes: { pgdata: {}, data: {} }

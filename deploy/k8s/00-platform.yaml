@@ -1,0 +1,29 @@
+# Namespace, shared data volume and the RBAC the OpenLab worker needs to launch jobs and endpoints.
+# Prereqs (install via their own Helm charts): NVIDIA GPU Operator, Kueue, KServe (+Knative for scale-to-zero).
+apiVersion: v1
+kind: Namespace
+metadata: { name: openlab, labels: { pod-security.kubernetes.io/enforce: baseline } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: openlab-data, namespace: openlab }
+spec:
+  accessModes: [ReadWriteMany]   # needs an RWX storage class (NFS/CephFS); swap for S3 in multi-tenant setups
+  resources: { requests: { storage: 500Gi } }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: openlab-api, namespace: openlab }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: openlab-worker, namespace: openlab }
+rules:
+  - { apiGroups: ["batch"], resources: ["jobs"], verbs: ["create", "get", "list", "delete"] }
+  - { apiGroups: ["serving.kserve.io"], resources: ["inferenceservices"], verbs: ["create", "get", "list", "delete"] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: openlab-worker, namespace: openlab }
+subjects: [{ kind: ServiceAccount, name: openlab-api, namespace: openlab }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: openlab-worker }

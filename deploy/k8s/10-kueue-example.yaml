@@ -1,0 +1,24 @@
+# Example GPU quotas. One ClusterQueue per org; the API submits Jobs to LocalQueue "lq-<org-id>" (underscores become hyphens).
+# A cohort lets orgs borrow each other's idle GPUs; borrowed workloads are preempted when the owner needs them back.
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: ResourceFlavor
+metadata: { name: a100-80gb }
+spec: { nodeLabels: { openlab/gpu-type: A100-80GB } }
+---
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: ClusterQueue
+metadata: { name: cq-org-example }
+spec:
+  cohort: shared-gpus
+  namespaceSelector: {}
+  preemption: { reclaimWithinCohort: Any, withinClusterQueue: LowerPriority }
+  resourceGroups:
+    - coveredResources: ["nvidia.com/gpu"]
+      flavors:
+        - name: a100-80gb
+          resources: [{ name: "nvidia.com/gpu", nominalQuota: 8, borrowingLimit: 4 }]
+---
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: LocalQueue
+metadata: { name: lq-org-example, namespace: openlab }   # = "lq-" + org id with "_" -> "-" (e.g. org_ab12 -> lq-org-ab12)
+spec: { clusterQueue: cq-org-example }
